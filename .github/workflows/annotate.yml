@@ -1,0 +1,103 @@
+name: annotation-gallery
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  checks: write
+  contents: read
+jobs:
+  annotate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post check-run annotations
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const headSha = context.payload.pull_request
+              ? context.payload.pull_request.head.sha
+              : context.sha
+            const annotations = [
+              {
+                path: 'src/single-line.ts',
+                start_line: 1,
+                end_line: 1,
+                start_column: 14,
+                end_column: 33,
+                annotation_level: 'failure',
+                title: 'Failure + columns + title + raw_details',
+                message: 'Single-line failure with column range.',
+                raw_details: 'This is raw_details. GitHub shows it expanded under the annotation on the check, not as a comment thread.',
+              },
+              {
+                path: 'src/single-line.ts',
+                start_line: 2,
+                end_line: 2,
+                start_column: 14,
+                end_column: 33,
+                annotation_level: 'warning',
+                title: 'Warning + columns',
+                message: 'Single-line warning with column range.',
+              },
+              {
+                path: 'src/single-line.ts',
+                start_line: 3,
+                end_line: 3,
+                annotation_level: 'notice',
+                message: 'Notice, no title, no columns. GitHub still requires path + start_line + end_line.',
+              },
+              {
+                path: 'src/single-line.ts',
+                start_line: 4,
+                end_line: 4,
+                annotation_level: 'failure',
+                title: 'Failure with title, no columns',
+                message: 'Title is optional. Message is required.',
+              },
+              {
+                path: 'src/single-line.ts',
+                start_line: 5,
+                end_line: 5,
+                annotation_level: 'warning',
+                message: 'Warning, no title, no columns.',
+              },
+              {
+                path: 'src/multi-line.ts',
+                start_line: 1,
+                end_line: 5,
+                annotation_level: 'failure',
+                title: 'Failure over a line range',
+                message: 'Multi-line failure. Columns omitted because GitHub only allows columns when start_line == end_line.',
+                raw_details: 'end_line is required on create even when it equals start_line.',
+              },
+              {
+                path: 'src/multi-line.ts',
+                start_line: 7,
+                end_line: 12,
+                annotation_level: 'warning',
+                title: 'Warning over a line range',
+                message: 'Multi-line warning. Still file-anchored; there is no details-only annotation.',
+              },
+              {
+                path: 'src/multi-line.ts',
+                start_line: 14,
+                end_line: 18,
+                annotation_level: 'notice',
+                title: 'Notice over a line range',
+                message: 'Multi-line notice.',
+              },
+            ]
+            await github.rest.checks.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: 'annotation-gallery',
+              head_sha: headSha,
+              status: 'completed',
+              conclusion: 'failure',
+              output: {
+                title: 'Annotation gallery',
+                summary: 'Every GitHub check-run annotation variant that the API allows.\n\nThis summary markdown is check **output**, not an annotation. Annotations are the file+line rows below / on Files changed.',
+                text: 'Also output, not an annotation. Origin can post a details-only annotation with no path; GitHub cannot.',
+                annotations,
+              },
+            })
